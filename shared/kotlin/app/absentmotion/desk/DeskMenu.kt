@@ -51,11 +51,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import app.absentmotion.editor.StyleClipboard
+import app.absentmotion.editor.canPasteStyle
+import app.absentmotion.editor.copyStyle
+import app.absentmotion.editor.openStylePaste
+import app.absentmotion.editor.quickStylePaste
 import app.absentmotion.R
 import app.absentmotion.audio.soundUri
 import app.absentmotion.editor.EditorState
 import app.absentmotion.editor.MultiSelect
-import app.absentmotion.editor.StylePart
 import app.absentmotion.editor.canPaste
 import app.absentmotion.editor.chosenLayers
 import app.absentmotion.editor.copySelected
@@ -64,15 +68,12 @@ import app.absentmotion.editor.deleteSelected
 import app.absentmotion.editor.duplicateChosen
 import app.absentmotion.editor.duplicateSelected
 import app.absentmotion.editor.pasteLayer
-import app.absentmotion.editor.pasteStyleOnChosen
-import app.absentmotion.editor.StyleAll
 import app.absentmotion.editor.split
 import app.absentmotion.i18n.AppText
 import app.absentmotion.platform.BackHandler
 import app.absentmotion.platform.Hint
 import app.absentmotion.platform.linkMediaFolder
 import app.absentmotion.ui.editor.ChromeIcons
-import app.absentmotion.ui.editor.PasteLabels
 import app.absentmotion.ui.editor.ShortcutItems
 import app.absentmotion.ui.editor.TextIcons
 import app.absentmotion.ui.editor.rightClick
@@ -119,7 +120,7 @@ fun deskMenus(host: DeskMenuHost): List<DeskMenuItem> {
     val editor = host.editor
     val chosen = editor?.chosenLayers?.isNotEmpty() == true
     val picked = editor?.selectedId != null || MultiSelect.active
-    val style = chosen && editor.canPaste
+    val style = editor?.canPasteStyle == true
     val linked = host.linkedFolders
     val view = host.view
     val quit = host.quit
@@ -145,10 +146,18 @@ fun deskMenus(host: DeskMenuHost): List<DeskMenuItem> {
             DeskMenuItem(t(R.string.desk_menu_cut_layer), chosen, action = Shortcut.Cut) { editor?.let { it.copySelected(); if (MultiSelect.active) it.deleteChosen() else it.deleteSelected() } },
             DeskMenuItem(t(R.string.desk_menu_copy_layer), chosen, action = Shortcut.Copy) { editor?.copySelected() },
             DeskMenuItem(t(R.string.desk_menu_paste_layer), editor != null, action = Shortcut.Paste) { editor?.pasteLayer() },
-            DeskMenuItem(t(R.string.menu_paste_style), style, children = (StylePart.entries.map { t(PasteLabels.getValue(it)) to setOf(it) } +
-                (t(R.string.structure_paste_style) to StyleAll)).map { (label, parts) ->
-                DeskMenuItem(label, style) { editor?.let { styleToast(host.context, it.pasteStyleOnChosen(parts), onto = MultiSelect.active) } }
-            }),
+            DeskMenuItem(t(R.string.style_copy), editor?.chosenLayers?.size == 1, menuKey(Shortcut.CopyStyle), action = Shortcut.CopyStyle) {
+                editor?.let { if (it.copyStyle()) it.hint(R.string.style_copied) }
+            },
+            DeskMenuItem(t(R.string.menu_paste_style), style, menuKey(Shortcut.PasteStyle), action = Shortcut.PasteStyle) {
+                editor?.let { styleToast(host.context, it.quickStylePaste()) }
+            },
+            DeskMenuItem(t(R.string.style_selective), style, menuKey(Shortcut.SelectiveStyle), action = Shortcut.SelectiveStyle) {
+                editor?.openStylePaste()
+            },
+            DeskMenuItem(t(R.string.style_last), style && StyleClipboard.last != null) {
+                editor?.let { styleToast(host.context, it.quickStylePaste(last = true)) }
+            },
             DeskMenuItem(t(R.string.home_duplicate), picked, action = Shortcut.Duplicate) { editor?.let { if (MultiSelect.active) it.duplicateChosen() else it.duplicateSelected() } },
             DeskMenuItem(t(R.string.timeline_split), picked, action = Shortcut.Split) { editor?.split() },
             DeskMenuItem(t(R.string.a11y_trim_start), picked, action = Shortcut.TrimStart) { editor?.let { DeskShortcuts.run(it, Shortcut.TrimStart) {} } },

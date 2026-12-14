@@ -255,6 +255,9 @@ class EditorState(
 
     var transformTab by mutableIntStateOf(0)
 
+    internal var stylePasteRequest by mutableStateOf<StylePasteRequest?>(null)
+    internal var stylePasteFeedback by mutableStateOf<PastedStyle?>(null)
+
     var quickEffectsOpen by mutableStateOf(false)
 
     var exportOpen by mutableStateOf(false)

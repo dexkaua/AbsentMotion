@@ -359,8 +359,6 @@ fun EditorState.removeAudioOfChosen(): Int {
     return ids.size
 }
 
-fun EditorState.pasteStyleOnChosen(parts: Set<StylePart>): PastedStyle? = pasteStyleOn(chosenLayers.map { it.id }, parts)
-
 fun EditorState.pasteEffectsOnChosen(): Pair<Int, Int> {
     val ids = chosenLayers.map { it.id }.toSet()
     val targets = scene.effectTargets(ids).size
@@ -376,17 +374,17 @@ private var copiedFrame: Pair<Int, Int>? = null
 val EditorState.canPaste: Boolean get() = copiedLayers.isNotEmpty()
 val EditorState.pasteCount: Int get() = copiedLayers.size
 
-internal fun clipboardUris(): Set<String> = (copiedLayers.map { it.node } + EffectClipboard.effects).flatMapTo(HashSet()) { it.keptUris() }
-
-internal val copiedLayerForStyle: Layer? get() = copiedLayers.lastOrNull()
-internal val copiedMediaForStyle: List<MediaDeclaration> get() = copiedMedia
+internal fun clipboardUris(): Set<String> =
+    (copiedLayers.map { it.node } + EffectClipboard.effects).flatMapTo(HashSet()) { it.keptUris() } + StyleClipboard.style?.uris.orEmpty()
 
 val EditorState.chosenLayers: List<Layer>
     get() = if (MultiSelect.active) scene.layers.filter { it.id in MultiSelect.ids }
     else listOfNotNull(selectedId?.let { scene.layer(it) })
 
 fun EditorState.copySelected() {
-    copiedLayers = scene.layersToCopy(chosenLayers.map { it.id }.toSet())
+    val chosen = chosenLayers
+    copiedLayers = scene.layersToCopy(chosen.map { it.id }.toSet())
+    StyleClipboard.copiedLayer(chosen.lastOrNull()?.let { StyleSnapshot.capture(it, scene.media) })
     copiedMedia = scene.media
     copiedFrame = scene.width to scene.height
     app.absentmotion.platform.markLayerCopy()

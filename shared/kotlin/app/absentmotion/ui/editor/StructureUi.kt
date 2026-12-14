@@ -65,10 +65,7 @@ import app.absentmotion.editor.EditorState
 import app.absentmotion.editor.EffectClipboard
 import app.absentmotion.editor.pasteEffectsOnChosen
 import app.absentmotion.editor.MultiSelect
-import app.absentmotion.editor.StylePart
 import app.absentmotion.editor.PastedStyle
-import app.absentmotion.editor.copiedLayerForStyle
-import app.absentmotion.editor.pasteStyleOnChosen
 import app.absentmotion.editor.removeAudioOfChosen
 import app.absentmotion.editor.addCamera
 import app.absentmotion.editor.addLight
@@ -78,8 +75,6 @@ import app.absentmotion.editor.addNull
 import app.absentmotion.editor.alignSelection
 import app.absentmotion.editor.distributeSelection
 import app.absentmotion.editor.groupLayersCentred
-import app.absentmotion.editor.pasteStyle
-import app.absentmotion.editor.StyleAll
 import app.absentmotion.editor.setParent
 import app.absentmotion.editor.setParentOfChosen
 import app.absentmotion.editor.unparentChildrenOf
@@ -360,19 +355,7 @@ internal fun MultiBar(state: EditorState, modifier: Modifier) {
                         state.playing = false
                         state.presetsOpen = true
                     }
-                    val style = copiedLayerForStyle != null
-                    val styleEffects = copiedLayerForStyle?.effects?.isNotEmpty() == true
-                    for (part in StylePart.entries) {
-                        val fromClipboard = part == StylePart.Effects && copied.isNotEmpty()
-                        MenuRow(stringResource(PasteLabels.getValue(part)), enabled = if (part == StylePart.Effects) fromClipboard || styleEffects else style) {
-                            moreMenu = false
-                            if (fromClipboard) pasteEffectsOnSelection(state, context) else styleToast(context, state.pasteStyleOnChosen(setOf(part)))
-                        }
-                    }
-                    MenuRow(stringResource(R.string.structure_paste_style), enabled = style) {
-                        moreMenu = false
-                        styleToast(context, state.pasteStyleOnChosen(StyleAll))
-                    }
+                    StyleMenuRows(state) { moreMenu = false }
                     MenuRow(stringResource(R.string.structure_remove_audio_all), enabled = layers.any { it.mediaFill?.video == true }) {
                         moreMenu = false
                         val n = state.removeAudioOfChosen()
@@ -412,12 +395,6 @@ internal fun MultiBar(state: EditorState, modifier: Modifier) {
 private val AlignNames = listOf(
     R.string.structure_align_left, R.string.structure_align_centre, R.string.structure_align_right,
     R.string.structure_align_top, R.string.structure_align_middle, R.string.structure_align_bottom,
-)
-
-internal val PasteLabels = mapOf(
-    StylePart.ColorFill to R.string.structure_paste_fill_color, StylePart.BorderShadow to R.string.structure_paste_border_shadow,
-    StylePart.Blending to R.string.structure_paste_blending, StylePart.Effects to R.string.effects_paste_effects,
-    StylePart.Motions to R.string.structure_paste_motions, StylePart.Transform to R.string.structure_paste_transform,
 )
 
 @Composable
@@ -482,14 +459,14 @@ internal fun MultiTopBar(state: EditorState, modifier: Modifier) {
     }
 }
 
-internal fun styleToast(context: Context, pasted: PastedStyle?, onto: Boolean = true) {
+internal fun styleToast(context: Context, pasted: PastedStyle?) {
+    if (pasted == null) return
     val resources = context.resources
-    val n = pasted?.layers ?: 0
+    val n = pasted.layers
     val lines = listOfNotNull(
-        resources.getQuantityString(R.plurals.structure_style_pasted, n, n.toString()).takeIf { onto },
-        pasted?.skipped?.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.effects_paste_skipped, it, it.toString()) },
-        pasted?.unpaired?.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.structure_transitions_skipped, it, it.toString()) },
-    ) + pasted?.notes.orEmpty().map { it.resolve(context) }
+        resources.getQuantityString(R.plurals.structure_style_pasted, n, n.toString()).takeIf { n > 0 },
+        pasted.skipped.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.effects_paste_skipped, it, it.toString()) },
+    ) + pasted.notes.map { it.resolve(context) }
     if (lines.isNotEmpty()) Toast.makeText(context, lines.joinToString("\n"), if (lines.size > 1) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
 }
 
@@ -548,16 +525,6 @@ internal fun MultiParentMenu(state: EditorState, below: Boolean = false, onDismi
     ChoiceList(listOf(stringResource(R.string.none)) + others.map { it.shownName() }, onDismiss, below) { i ->
         val skipped = state.setParentOfChosen(if (i == 0) null else others[i - 1].id)
         if (skipped > 0) Toast.makeText(context, skippedText, Toast.LENGTH_LONG).show()
-    }
-}
-
-@Composable
-internal fun PasteStyleMenu(state: EditorState, chosen: Boolean = false, onDismiss: () -> Unit) {
-    val parts = StylePart.entries
-    val context = LocalContext.current
-    ChoiceList(parts.map { stringResource(PasteLabels.getValue(it)) } + stringResource(R.string.structure_paste_style), onDismiss) { i ->
-        val picked = if (i < parts.size) setOf(parts[i]) else StyleAll
-        styleToast(context, if (chosen) state.pasteStyleOnChosen(picked) else state.pasteStyle(picked), onto = chosen)
     }
 }
 
