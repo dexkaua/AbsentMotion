@@ -1,5 +1,10 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.editor.StyleClipboard
+import app.absentmotion.editor.canPasteStyle
+import app.absentmotion.editor.copyStyle
+import app.absentmotion.editor.openStylePaste
+import app.absentmotion.editor.quickStylePaste
 import app.absentmotion.model.withEdgeMotions
 import app.absentmotion.ui.AppDialog
 import app.absentmotion.ui.adaptive.deskLayout
@@ -470,12 +475,11 @@ private fun TimelineSurface(view: TimelineView, modifier: Modifier, content: @Co
 @Composable
 private fun DesktopTimelineMenu(view: TimelineView) {
     var stretch by remember { mutableStateOf<Set<Long>?>(null) }
-    var styleAt by remember { mutableStateOf<Offset?>(null) }
     val scope = rememberCoroutineScope()
     stretch?.let { StretchSheet(view.state, it) { stretch = null } }
-    styleAt?.let { p -> Box(Modifier.offset { IntOffset(p.x.roundToInt(), p.y.roundToInt()) }) { PasteStyleMenu(view.state, chosen = MultiSelect.active) { styleAt = null } } }
     val at = view.menuAt ?: return
     val state = view.state
+    val context = androidx.compose.ui.platform.LocalContext.current
     val id = view.menuId
     val layer = id?.let { state.scene.layer(it) }
     val menuColors = MenuDefaults.itemColors(textColor = Am.OnDark, disabledTextColor = Am.OnDark.copy(alpha = 0.38f))
@@ -484,12 +488,19 @@ private fun DesktopTimelineMenu(view: TimelineView) {
             fun close(action: () -> Unit) { view.menuAt = null; action() }
             if (id != null) {
                 DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.timeline_cut), fontSize = 14.sp) }, onClick = { close { state.copySelected(); state.deleteChosen() } })
-                DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.crash_copy), fontSize = 14.sp) }, onClick = { close { state.copySelected() } })
+                DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.desk_menu_copy_layer), fontSize = 14.sp) }, onClick = { close { state.copySelected() } })
             }
-            DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.downloader_paste), fontSize = 14.sp) }, enabled = state.canPaste, onClick = { close { state.pasteLayer() } })
-            if (id != null) DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.menu_paste_style), fontSize = 14.sp) }, enabled = state.canPaste, onClick = { close { styleAt = at } },
-                trailingIcon = { Icon(ChromeIcons.ChevronRight, null, Modifier.size(16.dp), tint = Am.OnDarkDim) })
+            DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.desk_menu_paste_layer), fontSize = 14.sp) }, enabled = state.canPaste, onClick = { close { state.pasteLayer() } })
             if (id != null) {
+                DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.style_copy), fontSize = 14.sp) },
+                    enabled = state.chosenLayers.size == 1, onClick = { close { if (state.copyStyle()) state.hint(R.string.style_copied) } })
+                DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.menu_paste_style), fontSize = 14.sp) },
+                    enabled = state.canPasteStyle, onClick = { close { styleToast(context, state.quickStylePaste()) } })
+                DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.style_selective), fontSize = 14.sp) },
+                    enabled = state.canPasteStyle, onClick = { close { state.openStylePaste() } },
+                    trailingIcon = { Icon(ChromeIcons.ChevronRight, null, Modifier.size(16.dp), tint = Am.OnDarkDim) })
+                DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.style_last), fontSize = 14.sp) },
+                    enabled = state.canPasteStyle && StyleClipboard.last != null, onClick = { close { styleToast(context, state.quickStylePaste(last = true)) } })
                 DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.home_duplicate), fontSize = 14.sp) }, onClick = { close { state.duplicateChosen() } })
                 DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.timeline_split), fontSize = 14.sp) }, onClick = { close { state.split() } })
                 DropdownMenuItem(colors = menuColors, text = { Text(stringResource(R.string.delete), fontSize = 14.sp) }, onClick = { close { state.deleteChosen() } })

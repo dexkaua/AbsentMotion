@@ -104,7 +104,10 @@ fun EditorScreen(state: EditorState, onExit: () -> Unit) {
             }
         }) {
             EditorBody(state, onExit)
-            if (!state.lookOnly) ToolTicks(state)
+            if (!state.lookOnly) {
+                ToolTicks(state)
+                StylePasteHost(state)
+            }
             state.enhanceCompare?.let { images ->
                 app.absentmotion.ui.editor.panels.NativeOverlayLayer {
                     app.absentmotion.ui.home.ToolSheet(stringResource(R.string.ai_compare), { state.enhanceCompare = null }, bottom = {

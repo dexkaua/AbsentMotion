@@ -189,15 +189,15 @@ class GroupAndSnapTest {
         }
     }
 
-    @Test fun pastingAMediaFillIntoAnotherProjectDeclaresTheMedia() {
+    @Test fun pastingMediaFitAcrossProjectsKeepsTheDestinationImage() {
         val source = layer(2, 0, 999, extra = mapOf("fillType" to "media", "fillImage" to "u1", "mediaFillMode" to "fit"))
-        val media = listOf(MediaDeclaration(XmlNode("media", mapOf("uri" to "u1", "filename" to "pic.png", "width" to "40", "height" to "30"))),
-            MediaDeclaration(XmlNode("media", mapOf("uri" to "u2", "filename" to "other.png"))))
-        val other = scene(layer(5, 0, 999))
-        val pasted = other.withPastedStyle(listOf(5L), 0, Layer(source), media, setOf(StylePart.ColorFill)).scene
-        assertEquals("u1", pasted.layer(5)!!.node["fillImage"])
-        assertEquals(40, pasted.media("u1")?.width)
-        assertNull(pasted.media("u2"))
-        assertNull(other.withPastedStyle(listOf(5L), 0, Layer(source), media, setOf(StylePart.Blending)).scene.media("u1"))
+        val declaration = MediaDeclaration(XmlNode("media", mapOf("uri" to "u1", "filename" to "pic.png")))
+        val other = scene(layer(5, 0, 999, extra = mapOf("fillType" to "media", "fillImage" to "u2")))
+        val style = StyleSnapshot.capture(Layer(source), listOf(declaration))
+        val pasted = style.apply(other, setOf(5L), 0, StyleSelection(setOf(StyleChoice(StyleField.FillMode)), StyleOptions()),
+            app.absentmotion.effects.EffectCatalog()).scene
+        assertEquals("u2", pasted.layer(5)!!.node["fillImage"])
+        assertEquals("fit", pasted.layer(5)!!.node["mediaFillMode"])
+        assertNull(pasted.media("u1"))
     }
 }

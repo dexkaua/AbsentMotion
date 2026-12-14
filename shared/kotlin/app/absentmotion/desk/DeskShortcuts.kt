@@ -1,6 +1,10 @@
 package app.absentmotion.desk
 
 import androidx.compose.runtime.getValue
+import app.absentmotion.editor.canPasteStyle
+import app.absentmotion.editor.copyStyle
+import app.absentmotion.editor.openStylePaste
+import app.absentmotion.editor.quickStylePaste
 import app.absentmotion.globalState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,7 +19,6 @@ import app.absentmotion.editor.EditorPanel
 import app.absentmotion.editor.EditorState
 import app.absentmotion.editor.EffectClipboard
 import app.absentmotion.editor.MultiSelect
-import app.absentmotion.editor.StyleAll
 import app.absentmotion.editor.addKeyframe
 import app.absentmotion.editor.askUngroup
 import app.absentmotion.editor.canClip
@@ -35,7 +38,6 @@ import app.absentmotion.editor.openTransformTab
 import app.absentmotion.editor.pasteEffectsOnChosen
 import app.absentmotion.editor.pasteKeyframes
 import app.absentmotion.editor.pasteLayer
-import app.absentmotion.editor.pasteStyleOnChosen
 import app.absentmotion.editor.canPaste
 import app.absentmotion.editor.resetTransform
 import app.absentmotion.editor.split
@@ -79,7 +81,7 @@ internal fun shortcutText(shortcut: MenuKey, mac: Boolean): String {
     else (if (shortcut.command) "Ctrl+" else "") + (if (shortcut.alt) "Alt+" else "") + (if (shortcut.shift) "Shift+" else "") + key
 }
 
-private fun cmd(key: Key, shift: Boolean = false) = MenuKey(key, command = true, shift = shift)
+private fun cmd(key: Key, shift: Boolean = false, alt: Boolean = false) = MenuKey(key, command = true, shift = shift, alt = alt)
 private fun plain(key: Key, shift: Boolean = false, alt: Boolean = false) = MenuKey(key, command = false, alt = alt, shift = shift)
 
 enum class Shortcut(val group: Int, val label: Int, val defaults: List<MenuKey>, val repeats: Boolean = false, val global: Boolean = false) {
@@ -119,7 +121,9 @@ enum class Shortcut(val group: Int, val label: Int, val defaults: List<MenuKey>,
     UngroupLayer(R.string.history_edit, R.string.layer_tool_ungroup, emptyList()),
     CopyEffects(R.string.history_edit, R.string.effects_copy_effects, emptyList()),
     PasteEffects(R.string.history_edit, R.string.effects_paste_effects, emptyList()),
-    PasteStyle(R.string.history_edit, R.string.menu_paste_style, emptyList()),
+    CopyStyle(R.string.history_edit, R.string.style_copy, listOf(cmd(Key.C, alt = true))),
+    PasteStyle(R.string.history_edit, R.string.menu_paste_style, listOf(cmd(Key.V, alt = true))),
+    SelectiveStyle(R.string.history_edit, R.string.style_selective, listOf(cmd(Key.V, shift = true, alt = true))),
     SplitIntoLayers(R.string.history_edit, R.string.split_layers_title, emptyList()),
     BeatMarkers(R.string.history_edit, R.string.beat_markers_title, emptyList()),
     BeatLink(R.string.history_edit, R.string.beat_link, emptyList()),
@@ -312,7 +316,11 @@ object DeskShortcuts {
                 EffectClipboard.copy(list, list.indices.toSet())
             }
             Shortcut.PasteEffects -> if (picked && EffectClipboard.effects.isNotEmpty()) state.pasteEffectsOnChosen() else return false
-            Shortcut.PasteStyle -> if (picked && state.canPaste) state.pasteStyleOnChosen(StyleAll) else return false
+            Shortcut.CopyStyle -> if (state.copyStyle()) state.hint(R.string.style_copied) else return false
+            Shortcut.PasteStyle -> if (state.canPasteStyle) {
+                state.stylePasteFeedback = state.quickStylePaste()
+            } else return false
+            Shortcut.SelectiveStyle -> if (state.canPasteStyle) state.openStylePaste() else return false
             Shortcut.SplitIntoLayers -> {
                 val layer = state.selectedLayer?.takeIf { it.mediaFill?.video == false } ?: return false
                 state.playing = false

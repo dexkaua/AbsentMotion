@@ -1,5 +1,10 @@
 package app.absentmotion.ui.editor
 
+import app.absentmotion.editor.StyleClipboard
+import app.absentmotion.editor.canPasteStyle
+import app.absentmotion.editor.copyStyle
+import app.absentmotion.editor.openStylePaste
+import app.absentmotion.editor.quickStylePaste
 import app.absentmotion.ui.editor.panels.buttonLabel
 import app.absentmotion.ui.adaptive.deskLayout
 import app.absentmotion.platform.Toast
@@ -182,6 +187,7 @@ internal fun MenuRow(
     trailing: ImageVector? = null,
     divider: Boolean = false,
     busy: Boolean = false,
+    trailingAction: (() -> Unit)? = null,
     onClick: () -> Unit = {},
 ) {
     Box(
@@ -195,7 +201,12 @@ internal fun MenuRow(
                 Text(text, color = Am.OnDark, fontSize = if (deskLayout) 14.sp else 15.sp, lineHeight = if (subText == null) 20.sp else 19.5.sp, maxLines = 1)
                 if (subText != null) Text(subText, color = Am.OnDark, fontSize = deskSp(10f), lineHeight = 20.5.sp, maxLines = 1)
             }
-            if (trailing != null) Icon(trailing, null, Modifier.padding(end = 7.dp).size(24.dp), tint = Am.OnDark)
+            if (trailing != null) {
+                if (trailingAction == null) Icon(trailing, null, Modifier.padding(end = 7.dp).size(24.dp), tint = Am.OnDark)
+                else Box(Modifier.size(40.dp).clickable(onClick = trailingAction), Alignment.Center) {
+                    Icon(trailing, stringResource(R.string.style_selective), Modifier.size(24.dp), tint = Am.OnDark)
+                }
+            }
             if (busy) CircularProgressIndicator(Modifier.padding(end = 14.dp).size(18.dp), color = Am.Accent, strokeWidth = 2.dp)
         }
     }
@@ -215,6 +226,15 @@ internal fun LayerMenu(state: EditorState, position: PopupPositionProvider = Rig
     }
     val saveElement = rememberSaveToMyElements(state)
     MenuPopup(position, onDismiss) {
+        MenuRow(stringResource(R.string.desk_menu_copy_layer), enabled = state.chosenLayers.isNotEmpty(), icon = ChromeIcons.Copy) {
+            state.copySelected()
+            onDismiss()
+        }
+        MenuRow(stringResource(R.string.desk_menu_paste_layer), enabled = state.canPaste, icon = ChromeIcons.Paste) {
+            state.pasteLayer()
+            onDismiss()
+        }
+        StyleMenuRows(state, onDismiss)
         if (state.selectedLayer?.link == null && !MultiSelect.active) MenuRow(stringResource(R.string.menu_save_to_my_assets)) { saveElement(onDismiss) }
         if (state.selectedLayer?.kind != "audio") {
             MenuRow(stringResource(R.string.menu_flip_horizontally)) {
@@ -353,7 +373,6 @@ internal fun CopyPasteMenu(state: EditorState, below: Boolean = false, onDismiss
     val position = if (below) DropOrRise else phone
     val layer = state.selectedLayer
     val count = state.chosenLayers.size
-    var styleOpen by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf<SavedPreset?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -391,7 +410,7 @@ internal fun CopyPasteMenu(state: EditorState, below: Boolean = false, onDismiss
             state.pasteLayer()
             onDismiss()
         }
-        MenuRow(stringResource(R.string.menu_paste_style), enabled = layer != null && state.canPaste, icon = ChromeIcons.PasteStyle, trailing = ChromeIcons.ChevronRight) { styleOpen = true }
+        StyleMenuRows(state, onDismiss)
         if (state.scene.isElement || state.inGroup) {
             MenuRow(stringResource(R.string.menu_set_intro_end), divider = true) { state.markIntroEnd(); onDismiss() }
             MenuRow(stringResource(R.string.menu_set_outro_start)) { state.markOutroStart(); onDismiss() }
@@ -402,7 +421,29 @@ internal fun CopyPasteMenu(state: EditorState, below: Boolean = false, onDismiss
             onDismiss()
         }
     }
-    Presence(styleOpen) { PasteStyleMenu(state) { styleOpen = false; onDismiss() } }
+}
+
+@Composable
+internal fun StyleMenuRows(state: EditorState, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val canPaste = state.canPasteStyle
+    MenuRow(stringResource(R.string.style_copy), enabled = state.chosenLayers.size == 1, icon = ChromeIcons.Copy) {
+        if (state.copyStyle()) state.hint(R.string.style_copied)
+        onDismiss()
+    }
+    MenuRow(stringResource(R.string.menu_paste_style), enabled = canPaste, icon = ChromeIcons.PasteStyle,
+        trailing = ChromeIcons.ChevronRight, trailingAction = if (canPaste) ({ state.openStylePaste(); onDismiss() }) else null) {
+        styleToast(context, state.quickStylePaste())
+        onDismiss()
+    }
+    MenuRow(stringResource(R.string.style_selective), enabled = canPaste) {
+        state.openStylePaste()
+        onDismiss()
+    }
+    MenuRow(stringResource(R.string.style_last), enabled = canPaste && StyleClipboard.last != null) {
+        styleToast(context, state.quickStylePaste(last = true))
+        onDismiss()
+    }
 }
 
 @Composable
